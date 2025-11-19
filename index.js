@@ -1,11 +1,3 @@
-/**
- * MCFA-BOT (Single File)
- * Includes:
- * - Upgraded big premium setup embed
- * - Invite-based claim limit (2 invites = 1 account)
- * - Everything else same as your working version
- */
-
 require("dotenv").config();
 const fs = require("fs");
 const path = require("path");
@@ -22,10 +14,12 @@ const {
 
 const TOKEN = process.env.TOKEN;
 
+// ENV CHANNELS
+const PUBLIC_MCFA_CHANNEL = process.env.MCFA_CHANNEL_ID;
+const STAFF_PRIVATE_CHANNEL = process.env.STAFF_PRIVATE_CHANNEL_ID;
+
 // CONFIG
 const PREFIX = "?";
-const PUBLIC_MCFA_CHANNEL = "1440725684388495380";
-const STAFF_PRIVATE_CHANNEL = "1440725745549971528";
 const REQUIRED_INVITES = 2;
 const MCFA_FILE = path.join(__dirname, "mcfa.json");
 
@@ -71,14 +65,13 @@ async function getInviteUsesForUser(guild, userId) {
   }
 }
 
-// Check all claims from user
 function countClaims(userId) {
   const data = loadStock();
   return data.stock.filter(i => i.takenBy === userId).length;
 }
 
 function getMaxClaims(invites) {
-  return Math.floor(invites / REQUIRED_INVITES); // 2 invites = 1 account
+  return Math.floor(invites / REQUIRED_INVITES);
 }
 
 async function staffLog(content, files = []) {
@@ -88,7 +81,7 @@ async function staffLog(content, files = []) {
   } catch {}
 }
 
-// ========== COMMANDS ==========
+// COMMANDS
 client.on("messageCreate", async (msg) => {
   if (msg.author.bot || !msg.guild) return;
   if (!msg.content.startsWith(PREFIX)) return;
@@ -97,12 +90,10 @@ client.on("messageCreate", async (msg) => {
   const cmd = cmdRaw.toLowerCase();
   const args = rest.join(" ");
 
-  // ===== HELP =====
   if (cmd === "help") {
     return msg.reply("Commands:\n`?setupmcfa` • `?addmcfa` • `?stock` • `?invites`");
   }
 
-  // ===== SETUPMCFA =====
   if (cmd === "setupmcfa") {
     if (!msg.member.permissions.has(PermissionsBitField.Flags.Administrator))
       return msg.reply("❌ Admin only.");
@@ -111,29 +102,13 @@ client.on("messageCreate", async (msg) => {
       .setColor(0x5865f2)
       .setTitle("🌌 **MCFA Premium Access System**")
       .setDescription(
-        "Welcome to the **MCFA Auto-Distribution System**.\n" +
-        "Follow steps to claim your MCFA account.\n\n" +
-
-        "### 🔥 Requirements\n" +
-        `> • **${REQUIRED_INVITES} invites = 1 MCFA account**\n` +
-        "> • Subscribe & upload screenshot\n\n" +
-
-        "### 📥 Claim Steps\n" +
-        "1. Press **Get MCFA**\n" +
-        "2. Bot will DM you\n" +
-        "3. Upload your YouTube subscription screenshot\n" +
-        "4. Bot auto-sends an account\n\n" +
-
-        "### 🤖 Bot Handles\n" +
-        "> Invite checking\n" +
-        "> Screenshot verification\n" +
-        "> Stock management\n" +
-        "> Account delivery\n\n" +
-        "**Click below to begin!**"
+        "Welcome to the MCFA Auto System.\n\n" +
+        `🔸 **${REQUIRED_INVITES} invites = 1 MCFA account**\n` +
+        "🔸 Upload screenshot\n\n" +
+        "Click button below to begin."
       )
       .setThumbnail(client.user.displayAvatarURL())
-      .setFooter({ text: "MCFA Bot • Secure Auto Distribution" })
-      .setTimestamp();
+      .setFooter({ text: "MCFA Bot" });
 
     const row = new ActionRowBuilder().addComponents(
       new ButtonBuilder()
@@ -148,7 +123,6 @@ client.on("messageCreate", async (msg) => {
     return msg.reply("✅ MCFA embed posted.");
   }
 
-  // ===== ADDMCFA =====
   if (cmd === "addmcfa") {
     if (!msg.member.permissions.has(PermissionsBitField.Flags.Administrator))
       return msg.reply("❌ Admin only.");
@@ -175,7 +149,6 @@ client.on("messageCreate", async (msg) => {
     return;
   }
 
-  // ===== STOCK =====
   if (cmd === "stock") {
     const d = loadStock();
     return msg.reply(
@@ -183,14 +156,13 @@ client.on("messageCreate", async (msg) => {
     );
   }
 
-  // ===== INVITES =====
   if (cmd === "invites") {
     const inv = await getInviteUsesForUser(msg.guild, msg.author.id);
     return msg.reply(`🔢 You have **${inv} invites**`);
   }
 });
 
-// ========== BUTTON HANDLER ==========
+// BUTTON HANDLER
 client.on("interactionCreate", async (interaction) => {
   if (!interaction.isButton() || interaction.customId !== "get_mcfa") return;
 
@@ -203,30 +175,25 @@ client.on("interactionCreate", async (interaction) => {
   const claimed = countClaims(user.id);
   const maxAllowed = getMaxClaims(invites);
 
-  // invite requirement
   if (invites < REQUIRED_INVITES)
     return interaction.editReply(`❌ Need **${REQUIRED_INVITES}+ invites**.`);
 
-  // claim limit check
   if (claimed >= maxAllowed)
     return interaction.editReply(
-      `❌ You reached your limit.\n` +
-      `Invites: **${invites}** → Max accounts: **${maxAllowed}**`
+      `❌ Limit reached.\nInvites: **${invites}** → Accounts allowed: **${maxAllowed}**`
     );
 
-  // DM user
   try {
     const dm = await user.createDM();
     await interaction.editReply("📩 Check your DMs!");
 
     const prompt = await dm.send(
-      "📸 **Upload your YouTube subscription screenshot Link - https://www.youtube.com/@galaxy_lionmc.**\n" +
-      "Bot will verify & give MCFA if stock exists."
+      "📸 Upload your YouTube subscription screenshot."
     );
 
     const collector = dm.createMessageCollector({
       filter: m => m.author.id === user.id && m.attachments.size > 0,
-      time: 15 * 60 * 1000,
+      time: 15 * 1000 * 60,
       max: 1,
     });
 
@@ -237,12 +204,9 @@ client.on("interactionCreate", async (interaction) => {
       const data = loadStock();
       const item = data.stock.find(i => i.available);
 
-      if (!item) {
-        await dm.send("❌ Out of stock.");
-        return;
-      }
+      if (!item)
+        return dm.send("❌ Out of stock.");
 
-      // assign
       item.available = false;
       item.takenBy = user.id;
       saveStock(data);
